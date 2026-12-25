@@ -299,6 +299,11 @@ class LRI(dict):
 
     def update(self, E=(), **F):
         # E and F are throwback names to the dict() __doc__
+        if isinstance(E, LRI) and E is not self:
+            # Read the source before locking the destination: two caches
+            # may be updating from one another on different threads.
+            with E._lock:
+                E = [(key, E[key]) for key in E.keys()]
         with self._lock:
             setitem = self.__setitem__
             if E is not self:

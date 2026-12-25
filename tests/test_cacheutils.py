@@ -608,3 +608,26 @@ def test_threshold_counter_non_reciprocal_threshold():
     for _ in range(20):
         tc.add('a')
     assert tc.get('a') == 20
+
+@pytest.mark.parametrize('cache_type', [LRI, LRU])
+def test_reciprocal_cache_update(cache_type):
+    from threading import Barrier, Thread
+
+    both_reading = Barrier(2)
+
+    class Cache(cache_type):
+        def keys(self):
+            both_reading.wait(timeout=5)
+            return super().keys()
+
+    a = Cache(values={'a': 1})
+    b = Cache(values={'b': 2})
+    threads = [Thread(target=dst.update, args=(src,), daemon=True)
+               for dst, src in [(a, b), (b, a)]]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=5)
+        assert not thread.is_alive()
+
+    assert a == b == {'a': 1, 'b': 2}
